@@ -465,6 +465,9 @@ h2,.tools>label { font-size:14px; font-weight:700; margin:0 0 9px; }
 .beats small { display:block; margin-top:3px; color:#5b7277; pointer-events:none; }
 #sidebar #btn-reset { width:100%; border:none; color:#9b4239; margin-top:8px; }
 #app-install { margin:10px 0; text-align:center; }
+#sidebar #update-button { width:100%; margin-top:8px; }
+#sidebar #update-button:disabled { opacity:.6; cursor:default; }
+#update-status:not(:empty) { display:block; margin-top:6px; text-align:center; }
 dialog { width:480px; max-height:75vh; border:none; padding:24px; border-radius:14px; box-shadow:0 12px 60px #112c3540; }
 dialog::backdrop { background:#102c365c; }
 dialog form { float:right; }

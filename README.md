@@ -27,4 +27,4 @@
 
 リポジトリの Settings → Pages → Deploy from a branch で master の /(root) を選びます。公開するファイルは index.html、style.css、script.js、symbols.js、install.js、scores.js、meter.js、icon-32.png、sw.js、manifest.webmanifest、icon-192.png、icon-512.png です。個人の楽譜やエディタ設定は公開対象に含めないでください。
 
-更新時は sw.js の VERSION を上げて変更一式を同時に配布します。オンラインで開いて更新通知が出たら、タブとアプリをすべて閉じて再起動してください。ローカルの index.html を直接開く方法でも編集できますが、インストール機能は無効です。
+配布時は sw.js の VERSION と index.html のバージョン表記をそろえて更新し、変更一式を同時に配布します。公開版とインストール版では、サイドバー下部の「最新版に更新」で更新を確認できます。新版があれば現在の楽譜をブラウザに一時保存し、画面を開き直します。JSON ファイルの上書きは行いません。
