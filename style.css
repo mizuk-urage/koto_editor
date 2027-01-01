@@ -519,3 +519,15 @@ dialog p,dialog li { line-height:1.9; }
 .grid-input { resize:none; scrollbar-width:none; overflow:auto; background:white; position:absolute; z-index:8; box-sizing:border-box; padding:0; }
 .grid-input.standby { opacity:0; pointer-events:none; }
 @media print { .grid-input.standby { display:none; } }
+
+#directions [role=group] {
+  display:grid; grid-template-columns:1fr 68px 68px;
+  gap:5px; align-items:center; margin-top:5px; font-size:13px;
+}
+#directions small { color:#60777c; }
+#sidebar #directions button { padding:5px 2px; }
+#selection-direction { border-top:1px solid #e2e9e8; padding-top:6px; }
+#selection-direction:has(button:disabled) span { color:#899396; }
+#sidebar #directions button:disabled {
+  background:#edf0f1; color:#899396; border-color:#dfe4e5; cursor:default;
+}

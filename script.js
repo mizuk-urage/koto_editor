@@ -262,6 +262,7 @@ function renderGrid() {
     }
   });
 
+  refreshDirections();
   fitLyrics(container);
   renderDraggableItems();
   updateCellSelectionUI();
@@ -287,7 +288,64 @@ function getSelectedCellRange() {
   return { page: cellSelectionStart.page, minX, maxX, minY, maxY };
 }
 
+// All direction commands address the same six fields used by grid editing.
+const directions = document.getElementById('directions');
+const noteParts = lanes.slice(1).flat();
+function* directionFields(scope) {
+  if (scope === 'selection') {
+    const r = getSelectedCellRange();
+    if (!r) return;
+    for (let x=r.minX; x<=r.maxX; x++) {
+      const column = STATE.pages[r.page]?.columns[Math.floor(x/lanes.length)];
+      for (let y=r.minY; y<=r.maxY; y++) {
+        const cell = column?.[Math.floor(y/2)];
+        if (cell) yield [cell, partAt(x, y%2)+'Dir'];
+      }
+    }
+    return;
+  }
+  const parts = scope === 'lyrics' ? lyricParts : noteParts;
+  for (const page of STATE.pages) {
+    for (const column of page.columns) {
+      for (const cell of column) {
+        for (const part of parts) yield [cell, part+'Dir'];
+      }
+    }
+  }
+}
+
+function refreshDirections(selectionOnly = false) {
+  for (const group of directions.children) {
+    const {scope} = group.dataset;
+    if (selectionOnly && scope !== 'selection') continue;
+    const values = new Set();
+    for (const [cell,key] of directionFields(scope)) {
+      values.add(cell[key] || 'vertical');
+      if (values.size > 1) break;
+    }
+    for (const button of group.querySelectorAll('button')) {
+      button.disabled = !values.size;
+      button.setAttribute('aria-pressed', String(values.size === 1 && values.has(button.dataset.dir)));
+    }
+  }
+}
+
+directions.addEventListener('mousedown', event => {
+  event.stopPropagation();
+  event.preventDefault();
+});
+directions.addEventListener('click', event => {
+  const button = event.target.closest('button[data-dir]');
+  if (!button || button.disabled) return;
+  detachCellEditor();
+  const scope = button.parentElement.dataset.scope;
+  for (const [cell,key] of directionFields(scope)) cell[key] = button.dataset.dir;
+  saveStateToHistory();
+  renderGrid();
+});
+
 function updateCellSelectionUI() {
+  refreshDirections(true);
   document.querySelectorAll('.note-part.selected-part').forEach(el => el.classList.remove('selected-part'));
   const range = getSelectedCellRange();
   if (!range) return;
@@ -352,6 +410,7 @@ document.addEventListener('mousemove', (e) => {
 });
 
 document.addEventListener('mouseup', () => {
+  if (!isSelectingCells) return;
   isSelectingCells = false;
 });
 
@@ -432,7 +491,6 @@ function deleteSelectedCells() {
         
       if (!pageData.columns[col][cellIdx]) continue;
       pageData.columns[col][cellIdx][part] = "";
-      pageData.columns[col][cellIdx][part + 'Dir'] = "vertical";
     }
   }
   saveStateToHistory();
@@ -472,6 +530,7 @@ function finishCell(cancel = false) {
     target.classList.toggle('dir-vertical', data[part+'Dir'] !== 'horizontal');
     target.innerHTML = formatText(data[part] || '', data[part+'Dir'], !lyricParts.includes(part));
     if (lyricParts.includes(part)) fitLyrics(target.parentElement);
+    refreshDirections();
   }
   directionButton.remove();
   cellInput.classList.add('standby');
@@ -517,7 +576,7 @@ function triggerCellEdit(target, initialValue) {
   cellInput.classList.remove('standby');
   target.replaceChildren();
   target.append(directionButton);
-  directionButton.textContent = dir === 'vertical' ? '縦▼' : '横▶';
+  directionButton.textContent = dir === 'vertical' ? '縦' : '横';
   // Composition has already begun: assigning value here can cancel the IME.
   if (!composingCell) {
     cellInput.value = initialValue ?? data[part] ?? '';
@@ -531,7 +590,8 @@ directionButton.onmousedown = event => {
   const horizontal = data[part+'Dir'] !== 'horizontal';
   data[part+'Dir'] = horizontal ? 'horizontal' : 'vertical';
   cellInput.classList.toggle('horizontal-input', horizontal);
-  directionButton.textContent = horizontal ? '横▶' : '縦▼';
+  refreshDirections();
+  directionButton.textContent = horizontal ? '横' : '縦';
 };
 let replacingByComposition = false;
 cellInput.addEventListener('compositionstart', () => {

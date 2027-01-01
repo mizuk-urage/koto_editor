@@ -14,7 +14,7 @@
 
 
 <aside id="sidebar">
-  <header><img src="./icon-192.png" width="42" height="42" alt=""><strong>琴の縦譜エディタ</strong><small class="version">v0.7.8</small></header>
+  <header><img src="./icon-192.png" width="42" height="42" alt=""><strong>琴の縦譜エディタ</strong><small class="version">v0.7.11</small></header>
   <section class="tools">
     <label for="input-title">楽譜のタイトル</label>
     <input id="input-title" value="タイトル">
@@ -25,6 +25,23 @@
       <button id="btn-save" data-icon="export">JSON出力</button>
     </div>
     <small id="notice" role="status"></small>
+  </section>
+  <section class="tools">
+    <h2>文字の向き</h2>
+    <div id="directions">
+      <div role="group" aria-label="全ページの歌詞" data-scope="lyrics">
+        <span>歌詞 <small>全ページ</small></span>
+        <button data-dir="vertical">縦書き</button><button data-dir="horizontal">横書き</button>
+      </div>
+      <div role="group" aria-label="全ページの音符" data-scope="notes">
+        <span>音符 <small>全ページ</small></span>
+        <button data-dir="vertical">縦書き</button><button data-dir="horizontal">横書き</button>
+      </div>
+      <div id="selection-direction" role="group" aria-label="選択範囲の文字の向き" data-scope="selection">
+        <span>選択範囲</span>
+        <button data-dir="vertical" disabled>縦書き</button><button data-dir="horizontal" disabled>横書き</button>
+      </div>
+    </div>
   </section>
   <section class="tools">
     <h2 data-icon="pen">記号・テキスト</h2>
@@ -69,7 +86,8 @@
   <form method="dialog"><button>閉じる</button></form><h2>操作ガイド</h2>
   <p>「拍子を変更」で拍子を選び、青い線で始点、終点の順にクリックします。列末や別ページも選べます。無拍子では一重線も選べます。小節に合わせて列ごとのマス数が自動で調整されます。</p>
   <p>ページ左下の「＋ ページを追加」は末尾の拍子を引き継ぎ、直後に挿入します。左側の「ページを追加」からは楽譜の最後に追加できます。</p>
-  <p>各マスの右端は歌詞欄です。編集中に「縦▼」「横▶」で切り替えられます。歌詞の横書きは時計回りに90度回転して表示します。Ctrl 単押しまたは Ctrl＋Enter でマス内改行、Enter で次の歌詞欄へ進みます。</p>
+  <p>「文字の向き」で全ページの歌詞・音符を別々に変更できます。一部だけ変えるには、マスをドラッグして左パネルの「選択範囲」で「縦書き」「横書き」を押してください。空欄にも設定が残ります。</p>
+  <p>各マスの右端は歌詞欄です。編集中に「縦」「横」で切り替えられます。歌詞の横書きは時計回りに90度回転して表示します。Ctrl 単押しまたは Ctrl＋Enter でマス内改行、Enter で次の歌詞欄へ進みます。</p>
   <p>記号は最後のページに追加されます。自由テキストは左上の青いつまみで移動、右下の緑のつまみで拡大・縮小できます。Esc で文字編集を終了します。</p>
   <ul style="font-size: 11px; color:#666; padding-left: 15px; margin-top: 5px; line-height: 1.4;">
     <li><b>F2 / Wクリック</b>: 選択マスの入力・編集</li>

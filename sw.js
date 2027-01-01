@@ -1,5 +1,5 @@
 // 配布ファイルを変更したらリリースごとに VERSION を更新する。
-const VERSION = '0.7.8';
+const VERSION = '0.7.11';
 const PREFIX = 'koto-editor:' + self.registration.scope + ':';
 const CACHE = PREFIX + VERSION;
 const files = ['index.html', 'script.js', 'symbols.js', 'style.css', 'install.js', 'scores.js', 'meter.js',
