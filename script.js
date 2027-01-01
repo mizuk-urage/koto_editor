@@ -66,7 +66,7 @@ function formatText(text, dir, fit = true) {
   if (!text) return "";
   
   // スペース（半角・全角）で分割して改行にする
-  const lines = text.split(/[\s　]+/);
+  const lines = text.split(/\r?\n/).flatMap(line => line.split(/[ \t　]+/));
   
   function getVisualLength(str) {
     let visualLength = 0;
@@ -130,6 +130,17 @@ function partAt(x, bottom) { return lanes[x % lanes.length][Number(bottom)]; }
 function laneOf(part) { return lanes.findIndex(pair => pair.includes(part)); }
 function nextLane(x) { return x + [3, 1, 2][x % lanes.length]; }
 
+// Measure actual glyphs, including circled text and explicit line breaks.
+function fitLyrics(root) {
+  const nodes = root.querySelectorAll('.lyric-lane .dir-horizontal .note-text-inner');
+  const sizes = Array.from(nodes, inner => {
+    const box = inner.parentElement.getBoundingClientRect();
+    const scale = Math.min(1, box.width / (inner.offsetWidth + 1), box.height / (inner.offsetHeight + 1));
+    return {inner, scale};
+  });
+  for (const {inner,scale} of sizes) inner.style.transform = 'scale(' + scale + ')';
+}
+
 function renderGrid() {
   detachCellEditor();
   const container = document.getElementById("pages-container");
@@ -162,7 +173,7 @@ function renderGrid() {
         });
 
         const lyrics = lyricParts.map(part => {
-          const dir = cellData[part + 'Dir'] = 'vertical';
+          const dir = cellData[part + 'Dir'] === 'horizontal' ? 'horizontal' : 'vertical';
           return `<div class="note-part dir-${dir}" data-page="${pageIndex}" data-col="${colIndex}" data-cell="${cellIndex}" data-part="${part}" title="歌詞">${formatText(cellData[part] || '', dir, false)}</div>`;
         }).join('');
         const topClass = cellData.topDir === 'horizontal' ? 'dir-horizontal' : 'dir-vertical';
@@ -251,6 +262,7 @@ function renderGrid() {
     }
   });
 
+  fitLyrics(container);
   renderDraggableItems();
   updateCellSelectionUI();
 }
@@ -396,7 +408,7 @@ function pasteCellsFromClipboard() {
       const part = partAt(laneX, isBottom);
         
       pageData.columns[col][cellIdx][part] = cellClipboard[cx][cy].text;
-      pageData.columns[col][cellIdx][part + 'Dir'] = lyricParts.includes(part) ? 'vertical' : cellClipboard[cx][cy].dir;
+      pageData.columns[col][cellIdx][part + 'Dir'] = cellClipboard[cx][cy].dir;
     }
   }
 
@@ -429,8 +441,9 @@ function deleteSelectedCells() {
 
 // Keep one native text input focused while moving through the score. In
 // standby it receives IME composition without intercepting grid shortcuts.
-const cellInput = document.createElement('input');
-cellInput.type = 'text';
+const cellInput = document.createElement('textarea');
+cellInput.rows = 1;
+cellInput.wrap = 'off';
 cellInput.autocomplete = 'off';
 cellInput.spellcheck = false;
 cellInput.className = 'edit-input grid-input standby';
@@ -442,7 +455,9 @@ let activeCell = null;
 let composingCell = false;
 let movingInput = false;
 
+let ctrlOnly = false;
 function finishCell(cancel = false) {
+  ctrlOnly = false;
   if (!activeCell) return;
   const {target, data, part, dir} = activeCell;
   activeCell = null;
@@ -456,6 +471,7 @@ function finishCell(cancel = false) {
     target.classList.toggle('dir-horizontal', data[part+'Dir'] === 'horizontal');
     target.classList.toggle('dir-vertical', data[part+'Dir'] !== 'horizontal');
     target.innerHTML = formatText(data[part] || '', data[part+'Dir'], !lyricParts.includes(part));
+    if (lyricParts.includes(part)) fitLyrics(target.parentElement);
   }
   directionButton.remove();
   cellInput.classList.add('standby');
@@ -464,7 +480,8 @@ function finishCell(cancel = false) {
 
 function detachCellEditor() {
   finishCell();
-  cellInput.remove();
+  movingInput = true;
+  try { cellInput.remove(); } finally { movingInput = false; }
 }
 
 function focusCell(target) {
@@ -474,6 +491,7 @@ function focusCell(target) {
   const data = STATE.pages[page].columns[col][cell];
   activeCell = {target, data, part, dir:data[part+'Dir'] || 'vertical'};
   cellInput.classList.toggle('lyric-input', lyricParts.includes(part));
+  cellInput.classList.toggle('horizontal-input', activeCell.dir === 'horizontal');
   const layer = target.closest('.score-container');
   if (!isSelectingCells) target.scrollIntoView({block:'nearest',inline:'nearest'});
   const box = target.getBoundingClientRect(), base = layer.getBoundingClientRect();
@@ -498,7 +516,7 @@ function triggerCellEdit(target, initialValue) {
   const {part,data,dir} = activeCell;
   cellInput.classList.remove('standby');
   target.replaceChildren();
-  if (!lyricParts.includes(part)) target.append(directionButton);
+  target.append(directionButton);
   directionButton.textContent = dir === 'vertical' ? '縦▼' : '横▶';
   // Composition has already begun: assigning value here can cancel the IME.
   if (!composingCell) {
@@ -512,6 +530,7 @@ directionButton.onmousedown = event => {
   const {data,part} = activeCell;
   const horizontal = data[part+'Dir'] !== 'horizontal';
   data[part+'Dir'] = horizontal ? 'horizontal' : 'vertical';
+  cellInput.classList.toggle('horizontal-input', horizontal);
   directionButton.textContent = horizontal ? '横▶' : '縦▼';
 };
 let replacingByComposition = false;
@@ -542,12 +561,35 @@ cellInput.addEventListener('input', () => {
 cellInput.addEventListener('blur', () => {
   if (!movingInput) detachCellEditor();
 });
+function insertCellBreak() {
+  if (!activeCell || composingCell || cellInput.classList.contains('standby')) return;
+  cellInput.setRangeText('\n',cellInput.selectionStart,cellInput.selectionEnd,'end');
+  cellInput.dispatchEvent(new Event('input',{bubbles:true}));
+}
+document.addEventListener('pointerdown', () => { ctrlOnly = false; }, true);
+document.addEventListener('wheel', () => { ctrlOnly = false; }, {passive:true});
+cellInput.addEventListener('keyup', event => {
+  if (event.key !== 'Control') return;
+  if (ctrlOnly && !event.isComposing) insertCellBreak();
+  ctrlOnly = false;
+});
 cellInput.addEventListener('keydown', event => {
+  if (event.key !== 'Control') ctrlOnly = false;
   if (composingCell || event.isComposing || event.keyCode === 229 || !activeCell) return;
   if (cellInput.classList.contains('standby')) {
     if (event.ctrlKey || event.metaKey) {
       if (['c','v','z'].includes(event.key)) event.preventDefault();
     }
+    return;
+  }
+  if (event.key === 'Control' && !event.repeat && !event.shiftKey && !event.altKey && !event.metaKey) {
+    ctrlOnly = true;
+    return;
+  }
+  if (event.ctrlKey && event.key === 'Enter') {
+    event.preventDefault();
+    event.stopPropagation();
+    insertCellBreak();
     return;
   }
   if (event.key !== 'Escape' && event.key !== 'Enter') return;

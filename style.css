@@ -199,8 +199,10 @@ body {
   min-height: 0;
 }
 .lyric-lane .note-part { font-size: 16px; }
-.lyric-lane .note-part > div { justify-content: flex-start !important; }
-.lyric-lane .note-text-inner { text-align: start !important; font-size: inherit; flex: none; pointer-events: none; }
+.lyric-lane .dir-vertical > div { justify-content: flex-start !important; }
+.lyric-lane .dir-horizontal > div { overflow:hidden; }
+.lyric-lane .dir-vertical .note-text-inner { text-align:start !important; }
+.lyric-lane .note-text-inner { font-size: inherit; flex: none; pointer-events: none; }
 .note-part { min-height: 0; min-width: 0; }
 .note-part .edit-input { min-width: 0; box-sizing: border-box; }
 .version { margin-left:auto; font:11px system-ui; letter-spacing:0; color:#c4d6d9; }
@@ -512,7 +514,7 @@ dialog p,dialog li { line-height:1.9; }
   .meter-start::after { content:"始点"; position:absolute; bottom:10px; left:0; background:#ac4009; color:white; padding:2px 6px; border-radius:4px; font-size:12px; pointer-events:none; }
 }
 
-.grid-input.lyric-input { text-align:start; writing-mode:vertical-rl; text-orientation:upright; font-size:14px; }
-.grid-input { background:white; position:absolute; z-index:8; box-sizing:border-box; padding:0; }
+.grid-input.lyric-input:not(.horizontal-input) { text-align:start; writing-mode:vertical-rl; text-orientation:upright; font-size:14px; }
+.grid-input { resize:none; scrollbar-width:none; overflow:auto; background:white; position:absolute; z-index:8; box-sizing:border-box; padding:0; }
 .grid-input.standby { opacity:0; pointer-events:none; }
 @media print { .grid-input.standby { display:none; } }
