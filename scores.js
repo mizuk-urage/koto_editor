@@ -181,7 +181,7 @@
           if (!Array.isArray(col) || !col.length || (data.meterMode !== 'A' && col.length !== layout.columns[index].count)) throw Error();
           for (const cell of col) {
             if (!cell || typeof cell !== 'object') throw Error();
-            for (const key of ['top','bottom','right','rightTop','rightBottom']) {
+            for (const key of ['top','bottom','right','rightTop','rightBottom','lyricTop','lyricBottom']) {
               if (cell[key] != null) cell[key] = String(cell[key]);
             }
           }

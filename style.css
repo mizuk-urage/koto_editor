@@ -150,6 +150,8 @@ body {
 .col:last-child { border-left: none; }
 
 .cell {
+  --note-width: 33px;
+  background: #fff;
   flex: 1;
   position: relative;
   border-bottom: 1px solid #000;
@@ -157,10 +159,10 @@ body {
   box-sizing: border-box;
   cursor: pointer;
 }
-.cell:hover { background: rgba(0, 120, 215, 0.05); }
 .col .cell:last-child { border-bottom: none; }
 .note-part.selected-part {
   background: rgba(0, 120, 215, 0.2);
+  outline-offset: -1px;
   outline: 1.5px solid #0078d7;
   z-index: 2;
 }
@@ -172,7 +174,7 @@ body {
   position: absolute;
   top: 50%;
   left: 0;
-  width: 50%;
+  width: var(--note-width);
   height: 0;
   border-top: 1px solid #000;
   margin-top: -0.5px;
@@ -185,24 +187,27 @@ body {
   position: relative;
 }
 
-.left-half {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 50%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
+.cell-content {
+  display: grid;
+  grid-template-columns: repeat(2, var(--note-width)) 17.5px;
+  justify-content: center;
+  min-width: 0;
 }
-
-.right-half {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 50%;
-  height: 100%;
+.lyric-lane, .left-half, .right-half {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+}
+.lyric-lane .note-part { font-size: 16px; }
+.lyric-lane .note-part > div { justify-content: flex-start !important; }
+.lyric-lane .note-text-inner { text-align: start !important; font-size: inherit; flex: none; pointer-events: none; }
+.note-part { min-height: 0; min-width: 0; }
+.note-part .edit-input { min-width: 0; box-sizing: border-box; }
+.version { margin-left:auto; font:11px system-ui; letter-spacing:0; color:#c4d6d9; }
+@media screen {
+  .cell-content,.draggable-item { user-select:none; }
+  .cell-content input,.draggable-item :is(textarea,input) { user-select:text; }
+  body.moving-symbol, body.moving-symbol * { user-select:none !important; }
 }
 
 .note-part {
@@ -210,7 +215,8 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  font-size: 26px; /* 譁�ｭ励ｒ螟ｧ縺阪￥縲√�繧ｹ縺�▲縺ｱ縺�∪縺ｧ */
+  font-size: 30px;
+  container-type: size;
   line-height: 1;  /* 繧ｺ繝ｬ縺ｮ菫ｮ豁｣ */
   position: relative;
   overflow: visible;
@@ -226,6 +232,7 @@ body {
 }
 
 .note-text-inner {
+  font-size: min(1em, 94cqw, 94cqh);
   display: inline-block;
   white-space: nowrap;
 }
@@ -501,3 +508,8 @@ dialog p,dialog li { line-height:1.9; }
   .picking-meter .meter-line.meter-start::before { background:#dc5910; height:6px; }
   .meter-start::after { content:"始点"; position:absolute; bottom:10px; left:0; background:#ac4009; color:white; padding:2px 6px; border-radius:4px; font-size:12px; pointer-events:none; }
 }
+
+.grid-input.lyric-input { text-align:start; writing-mode:vertical-rl; text-orientation:upright; font-size:14px; }
+.grid-input { background:white; position:absolute; z-index:8; box-sizing:border-box; padding:0; }
+.grid-input.standby { opacity:0; pointer-events:none; }
+@media print { .grid-input.standby { display:none; } }

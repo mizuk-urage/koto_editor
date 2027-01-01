@@ -10,10 +10,7 @@ const STATE = {
       beat: 4,
       rows: 16,
       columns: Array(6).fill(null).map(() => 
-        Array(16).fill(null).map(() => ({ 
-          top: "", bottom: "", rightTop: "", rightBottom: "",
-          topDir: "vertical", bottomDir: "vertical", rightTopDir: "vertical", rightBottomDir: "vertical"
-        }))
+        Array.from({length:16}, blankNote)
       )
     }
   ],
@@ -65,7 +62,7 @@ function escapeScore(value) {
   return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-function formatText(text, dir) {
+function formatText(text, dir, fit = true) {
   if (!text) return "";
   
   // スペース（半角・全角）で分割して改行にする
@@ -118,7 +115,7 @@ function formatText(text, dir) {
     }
   }
 
-  const hasScale = (widthRatio !== 1.0 || heightRatio !== 1.0);
+  const hasScale = fit && (widthRatio !== 1.0 || heightRatio !== 1.0);
   const styleStr = hasScale 
     ? `transform: scale(${widthRatio.toFixed(2)}, ${heightRatio.toFixed(2)}); line-height:1.1; text-align:center; display:inline-block;`
     : `line-height:1.1; text-align:center; display:inline-block;`;
@@ -126,7 +123,15 @@ function formatText(text, dir) {
   return `<div style="position: absolute; top:0; left:0; width:100%; height:100%; display:flex; justify-content:center; align-items:center;"><span class="note-text-inner" style="${styleStr}">${htmlText}</span></div>`;
 }
 
+// Coordinates run from right to left, two input positions per beat.
+const lyricParts = ['lyricTop','lyricBottom'];
+const lanes = [lyricParts, ['rightTop','rightBottom'], ['top','bottom']];
+function partAt(x, bottom) { return lanes[x % lanes.length][Number(bottom)]; }
+function laneOf(part) { return lanes.findIndex(pair => pair.includes(part)); }
+function nextLane(x) { return x + [3, 1, 2][x % lanes.length]; }
+
 function renderGrid() {
+  detachCellEditor();
   const container = document.getElementById("pages-container");
   chooseMeter(null);
   container.innerHTML = "";
@@ -152,10 +157,14 @@ function renderGrid() {
           cellData.rightTop = cellData.right;
           delete cellData.right;
         }
-        ['topDir', 'bottomDir', 'rightTopDir', 'rightBottomDir'].forEach(d => {
+        ['topDir', 'bottomDir', 'rightTopDir', 'rightBottomDir', 'lyricTopDir', 'lyricBottomDir'].forEach(d => {
           if (!cellData[d]) cellData[d] = 'vertical';
         });
 
+        const lyrics = lyricParts.map(part => {
+          const dir = cellData[part + 'Dir'] = 'vertical';
+          return `<div class="note-part dir-${dir}" data-page="${pageIndex}" data-col="${colIndex}" data-cell="${cellIndex}" data-part="${part}" title="歌詞">${formatText(cellData[part] || '', dir, false)}</div>`;
+        }).join('');
         const topClass = cellData.topDir === 'horizontal' ? 'dir-horizontal' : 'dir-vertical';
         const bottomClass = cellData.bottomDir === 'horizontal' ? 'dir-horizontal' : 'dir-vertical';
         const rightTopClass = cellData.rightTopDir === 'horizontal' ? 'dir-horizontal' : 'dir-vertical';
@@ -179,6 +188,7 @@ function renderGrid() {
                 <div class="note-part ${rightTopClass}" data-page="${pageIndex}" data-col="${colIndex}" data-cell="${cellIndex}" data-part="rightTop">${formatText(cellData.rightTop, cellData.rightTopDir)}</div>
                 <div class="note-part ${rightBottomClass}" data-page="${pageIndex}" data-col="${colIndex}" data-cell="${cellIndex}" data-part="rightBottom">${formatText(cellData.rightBottom, cellData.rightBottomDir)}</div>
               </div>
+              <div class="lyric-lane">${lyrics}</div>
             </div>
           </div>
         `;
@@ -272,16 +282,18 @@ function updateCellSelectionUI() {
 
   for (let x = range.minX; x <= range.maxX; x++) {
     for (let y = range.minY; y <= range.maxY; y++) {
-      const col = Math.floor(x / 2);
-      const isLeft = (x % 2 === 1);
+      const col = Math.floor(x / lanes.length);
+      const laneX = x;
       const cellIdx = Math.floor(y / 2);
       const isBottom = (y % 2 === 1);
-      const part = isLeft 
-        ? (isBottom ? 'bottom' : 'top') 
-        : (isBottom ? 'rightBottom' : 'rightTop');
+      const part = partAt(laneX, isBottom);
         
       const partEl = document.querySelector(`.note-part[data-page="${range.page}"][data-col="${col}"][data-cell="${cellIdx}"][data-part="${part}"]`);
-      if (partEl) partEl.classList.add('selected-part');
+      if (partEl) {
+        partEl.classList.add('selected-part');
+        if (range.minX === range.maxX && range.minY === range.maxY) focusCell(partEl);
+        else if (activeCell) detachCellEditor();
+      }
     }
   }
 }
@@ -291,15 +303,15 @@ document.getElementById('pages-container').addEventListener('mousedown', (e) => 
   const partEl = e.target.closest('.note-part');
   if (!partEl) return;
   
+  e.preventDefault();
   isSelectingCells = true;
   const page = parseInt(partEl.dataset.page, 10);
   const col = parseInt(partEl.dataset.col, 10);
   const cellIdx = parseInt(partEl.dataset.cell, 10);
   const part = partEl.dataset.part;
   
-  const isLeft = (part === 'top' || part === 'bottom');
-  const isBottom = (part === 'bottom' || part === 'rightBottom');
-  const x = col * 2 + (isLeft ? 1 : 0);
+  const isBottom = lanes[laneOf(part)][1] === part;
+  const x = col * lanes.length + laneOf(part);
   const y = cellIdx * 2 + (isBottom ? 1 : 0);
   
   cellSelectionStart = { page, x, y };
@@ -317,9 +329,8 @@ document.addEventListener('mousemove', (e) => {
     const part = partEl.dataset.part;
     
     if (page === cellSelectionStart.page) {
-      const isLeft = (part === 'top' || part === 'bottom');
-      const isBottom = (part === 'bottom' || part === 'rightBottom');
-      const x = col * 2 + (isLeft ? 1 : 0);
+      const isBottom = lanes[laneOf(part)][1] === part;
+      const x = col * lanes.length + laneOf(part);
       const y = cellIdx * 2 + (isBottom ? 1 : 0);
       
       cellSelectionEnd = { page, x, y };
@@ -340,15 +351,13 @@ function copyCellsToClipboard() {
   
   for (let x = range.minX; x <= range.maxX; x++) {
     const colData = [];
-    const col = Math.floor(x / 2);
-    const isLeft = (x % 2 === 1);
+    const col = Math.floor(x / lanes.length);
+    const laneX = x;
     
     for (let y = range.minY; y <= range.maxY; y++) {
       const cellIdx = Math.floor(y / 2);
       const isBottom = (y % 2 === 1);
-      const part = isLeft 
-        ? (isBottom ? 'bottom' : 'top') 
-        : (isBottom ? 'rightBottom' : 'rightTop');
+      const part = partAt(laneX, isBottom);
         
       const cellData = pageData.columns[col][cellIdx] || {};
       colData.push({
@@ -372,8 +381,8 @@ function pasteCellsFromClipboard() {
 
   for (let cx = 0; cx < cellClipboard.length; cx++) {
     const targetX = startX + cx;
-    const col = Math.floor(targetX / 2);
-    const isLeft = (targetX % 2 === 1);
+    const col = Math.floor(targetX / lanes.length);
+    const laneX = targetX;
     
     if (col >= pageData.columns.length) break;
     
@@ -384,12 +393,10 @@ function pasteCellsFromClipboard() {
       
       if (cellIdx >= pageData.columns[col].length) break;
       
-      const part = isLeft 
-        ? (isBottom ? 'bottom' : 'top') 
-        : (isBottom ? 'rightBottom' : 'rightTop');
+      const part = partAt(laneX, isBottom);
         
       pageData.columns[col][cellIdx][part] = cellClipboard[cx][cy].text;
-      pageData.columns[col][cellIdx][part + 'Dir'] = cellClipboard[cx][cy].dir;
+      pageData.columns[col][cellIdx][part + 'Dir'] = lyricParts.includes(part) ? 'vertical' : cellClipboard[cx][cy].dir;
     }
   }
 
@@ -403,15 +410,13 @@ function deleteSelectedCells() {
   const pageData = STATE.pages[range.page];
   
   for (let x = range.minX; x <= range.maxX; x++) {
-    const col = Math.floor(x / 2);
-    const isLeft = (x % 2 === 1);
+    const col = Math.floor(x / lanes.length);
+    const laneX = x;
     
     for (let y = range.minY; y <= range.maxY; y++) {
       const cellIdx = Math.floor(y / 2);
       const isBottom = (y % 2 === 1);
-      const part = isLeft 
-        ? (isBottom ? 'bottom' : 'top') 
-        : (isBottom ? 'rightBottom' : 'rightTop');
+      const part = partAt(laneX, isBottom);
         
       if (!pageData.columns[col][cellIdx]) continue;
       pageData.columns[col][cellIdx][part] = "";
@@ -422,86 +427,137 @@ function deleteSelectedCells() {
   renderGrid();
 }
 
+// Keep one native text input focused while moving through the score. In
+// standby it receives IME composition without intercepting grid shortcuts.
+const cellInput = document.createElement('input');
+cellInput.type = 'text';
+cellInput.autocomplete = 'off';
+cellInput.spellcheck = false;
+cellInput.className = 'edit-input grid-input standby';
+cellInput.setAttribute('aria-label','マスの入力');
+const directionButton = document.createElement('button');
+directionButton.type = 'button';
+directionButton.className = 'dir-toggle-btn';
+let activeCell = null;
+let composingCell = false;
+let movingInput = false;
+
+function finishCell(cancel = false) {
+  if (!activeCell) return;
+  const {target, data, part, dir} = activeCell;
+  activeCell = null;
+  composingCell = false;
+  if (!cellInput.classList.contains('standby')) {
+    if (cancel) data[part+'Dir'] = dir;
+    else {
+      data[part] = cellInput.value;
+      saveStateToHistory();
+    }
+    target.classList.toggle('dir-horizontal', data[part+'Dir'] === 'horizontal');
+    target.classList.toggle('dir-vertical', data[part+'Dir'] !== 'horizontal');
+    target.innerHTML = formatText(data[part] || '', data[part+'Dir'], !lyricParts.includes(part));
+  }
+  directionButton.remove();
+  cellInput.classList.add('standby');
+  cellInput.value = '';
+}
+
+function detachCellEditor() {
+  finishCell();
+  cellInput.remove();
+}
+
+function focusCell(target) {
+  if (!target || activeCell?.target === target) return;
+  finishCell();
+  const {page,col,cell,part} = target.dataset;
+  const data = STATE.pages[page].columns[col][cell];
+  activeCell = {target, data, part, dir:data[part+'Dir'] || 'vertical'};
+  cellInput.classList.toggle('lyric-input', lyricParts.includes(part));
+  const layer = target.closest('.score-container');
+  if (!isSelectingCells) target.scrollIntoView({block:'nearest',inline:'nearest'});
+  const box = target.getBoundingClientRect(), base = layer.getBoundingClientRect();
+  Object.assign(cellInput.style, {
+    left:(box.left-base.left-layer.clientLeft)+'px',
+    top:(box.top-base.top-layer.clientTop)+'px',
+    width:box.width+'px',height:box.height+'px'
+  });
+  if (cellInput.parentElement !== layer) {
+    movingInput = true;
+    if (cellInput.isConnected && layer.moveBefore) layer.moveBefore(cellInput,null);
+    else layer.append(cellInput);
+    movingInput = false;
+  }
+  if (document.activeElement !== cellInput) cellInput.focus({preventScroll:true});
+}
+
 function triggerCellEdit(target, initialValue) {
   if (!target) return;
-  if (target.querySelector('input')) return;
-
-  const page = target.dataset.page;
-  const col = target.dataset.col;
-  const cell = target.dataset.cell;
-  const part = target.dataset.part;
-  const cellData = STATE.pages[page].columns[col][cell];
-  
-  const currentText = initialValue !== undefined ? initialValue : (cellData[part] || "");
-  const currentDir = cellData[part + 'Dir'] || 'vertical';
-
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.value = currentText;
-  input.className = 'edit-input';
-  
-  const toggleBtn = document.createElement('button');
-  toggleBtn.className = 'dir-toggle-btn';
-  toggleBtn.innerText = currentDir === 'vertical' ? '縦▼' : '横▶';
-  toggleBtn.type = 'button';
-  
-  toggleBtn.onmousedown = (ev) => {
-    ev.preventDefault();
-    const newDir = cellData[part + 'Dir'] === 'vertical' ? 'horizontal' : 'vertical';
-    cellData[part + 'Dir'] = newDir;
-    toggleBtn.innerText = newDir === 'vertical' ? '縦▼' : '横▶';
-  };
-
-  target.innerHTML = '';
-  target.appendChild(toggleBtn);
-  target.appendChild(input);
-  input.focus();
-  
-  if (initialValue === undefined) {
-    input.setSelectionRange(input.value.length, input.value.length);
+  focusCell(target);
+  if (!cellInput.classList.contains('standby')) return;
+  const {part,data,dir} = activeCell;
+  cellInput.classList.remove('standby');
+  target.replaceChildren();
+  if (!lyricParts.includes(part)) target.append(directionButton);
+  directionButton.textContent = dir === 'vertical' ? '縦▼' : '横▶';
+  // Composition has already begun: assigning value here can cancel the IME.
+  if (!composingCell) {
+    cellInput.value = initialValue ?? data[part] ?? '';
+    cellInput.setSelectionRange(cellInput.value.length,cellInput.value.length);
   }
-  
-  input.addEventListener('blur', () => {
-    cellData[part] = input.value;
-    saveStateToHistory();
-    renderGrid();
-  });
-  input.addEventListener('keydown', (ev) => {
-    if (ev.isComposing || ev.keyCode === 229) return;
-    if (ev.key === 'Escape') {
-      input.value = cellData[part] || '';
-      cellData[part + 'Dir'] = currentDir;
-      input.blur();
-      return;
-    }
-    if (ev.key === 'Enter') {
-      const pageNum = parseInt(page, 10);
-      const colNum = parseInt(col, 10);
-      const cellNum = parseInt(cell, 10);
-      const isLeft = (part === 'top' || part === 'bottom');
-      const isBottom = (part === 'bottom' || part === 'rightBottom');
-      const x = colNum * 2 + (isLeft ? 1 : 0);
-      const y = cellNum * 2 + (isBottom ? 1 : 0);
-
-      const pageData = STATE.pages[pageNum];
-      const rows = pageData.columns[colNum].length;
-      const cols = pageData.columns.length;
-
-      let nextX = x;
-      let nextY = y + 1;
-      if (nextY >= rows * 2) {
-        nextY = 0;
-        nextX = x + 1;
-      }
-
-      if (nextX < cols * 2) {
-        cellSelectionStart = { page: pageNum, x: nextX, y: nextY };
-        cellSelectionEnd = { page: pageNum, x: nextX, y: nextY };
-      }
-      input.blur();
-    }
-  });
 }
+
+directionButton.onmousedown = event => {
+  event.preventDefault();
+  const {data,part} = activeCell;
+  const horizontal = data[part+'Dir'] !== 'horizontal';
+  data[part+'Dir'] = horizontal ? 'horizontal' : 'vertical';
+  directionButton.textContent = horizontal ? '横▶' : '縦▼';
+};
+let replacingByComposition = false;
+cellInput.addEventListener('compositionstart', () => {
+  if (!activeCell) return;
+  replacingByComposition = cellInput.classList.contains('standby');
+  composingCell = true;
+  triggerCellEdit(activeCell.target);
+});
+cellInput.addEventListener('compositionend', event => {
+  composingCell = false;
+  if (replacingByComposition && !event.data && !cellInput.value && activeCell) {
+    const target = activeCell.target;
+    finishCell(true);
+    focusCell(target);
+  }
+  replacingByComposition = false;
+});
+cellInput.addEventListener('beforeinput', event => {
+  if (activeCell && event.inputType.startsWith('insert')) triggerCellEdit(activeCell.target,'');
+});
+// Some input methods send input without a preceding beforeinput.
+cellInput.addEventListener('input', () => {
+  if (activeCell && cellInput.classList.contains('standby') && cellInput.value) {
+    triggerCellEdit(activeCell.target,cellInput.value);
+  }
+});
+cellInput.addEventListener('blur', () => {
+  if (!movingInput) detachCellEditor();
+});
+cellInput.addEventListener('keydown', event => {
+  if (composingCell || event.isComposing || event.keyCode === 229 || !activeCell) return;
+  if (cellInput.classList.contains('standby')) {
+    if (event.ctrlKey || event.metaKey) {
+      if (['c','v','z'].includes(event.key)) event.preventDefault();
+    }
+    return;
+  }
+  if (event.key !== 'Escape' && event.key !== 'Enter') return;
+  event.preventDefault();
+  if (event.key === 'Escape') event.stopPropagation();
+  const target = activeCell.target;
+  finishCell(event.key === 'Escape');
+  focusCell(target);
+  // Enter bubbles to the grid handler, which advances exactly once.
+});
 
 document.getElementById('pages-container').addEventListener('dblclick', (e) => {
   const target = e.target.closest('.note-part');
@@ -526,7 +582,7 @@ window.togglePageTitle = function(pageIndex) {
   const targetCols = pageData.hasTitle ? 6 : 8;
   
   if (pageData.columns.length > targetCols) {
-    if (pageData.columns.slice(targetCols).flat().some(n => n.top || n.bottom || n.rightTop || n.rightBottom)) {
+    if (pageData.columns.slice(targetCols).flat().some(n => n.lyricTop || n.lyricBottom || n.top || n.bottom || n.rightTop || n.rightBottom)) {
       pageData.hasTitle = false;
       alert('左端の2列に入力があるためタイトルを追加できません。');
       return;
@@ -535,10 +591,7 @@ window.togglePageTitle = function(pageIndex) {
     pageData.columns = pageData.columns.slice(0, targetCols);
   } else if (pageData.columns.length < targetCols) {
     while (pageData.columns.length < targetCols) {
-      pageData.columns.push(Array(pageData.rows || 16).fill(null).map(() => ({ 
-        top: "", bottom: "", rightTop: "", rightBottom: "",
-        topDir: "vertical", bottomDir: "vertical", rightTopDir: "vertical", rightBottomDir: "vertical"
-      })));
+      pageData.columns.push(Array.from({length:pageData.rows || 16}, blankNote));
     }
   }
   resizeScore(pageData);
@@ -595,7 +648,8 @@ document.addEventListener('keydown', (e) => {
     e.target.blur();
     return;
   }
-  if (e.target.tagName.toLowerCase() === 'input' || e.target.tagName.toLowerCase() === 'textarea') return;
+  if (e.target === cellInput && (composingCell || !cellInput.classList.contains('standby'))) return;
+  if (e.target !== cellInput && e.target.matches('input,textarea')) return;
   
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
     e.preventDefault();
@@ -651,17 +705,17 @@ document.addEventListener('keydown', (e) => {
         e.preventDefault();
         const page = cellSelectionStart.page;
         const pageData = STATE.pages[page];
-        const rows = pageData.columns[Math.floor(cellSelectionStart.x/2)].length;
+        const rows = pageData.columns[Math.floor(cellSelectionStart.x / lanes.length)].length;
         const cols = pageData.columns.length;
         
         let nextX = cellSelectionStart.x;
         let nextY = cellSelectionStart.y + 1;
         if (nextY >= rows * 2) {
           nextY = 0;
-          nextX = cellSelectionStart.x + 1;
+          nextX = nextLane(cellSelectionStart.x);
         }
         
-        if (nextX < cols * 2) {
+        if (nextX < cols * lanes.length) {
           cellSelectionStart = { page, x: nextX, y: nextY };
           cellSelectionEnd = { page, x: nextX, y: nextY };
           updateCellSelectionUI();
@@ -675,13 +729,11 @@ document.addEventListener('keydown', (e) => {
      if (!selectedNode && cellSelectionStart && cellSelectionEnd && 
          cellSelectionStart.x === cellSelectionEnd.x && cellSelectionStart.y === cellSelectionEnd.y) {
         e.preventDefault();
-        const col = Math.floor(cellSelectionStart.x / 2);
-        const isLeft = (cellSelectionStart.x % 2 === 1);
+        const col = Math.floor(cellSelectionStart.x / lanes.length);
+        const laneX = cellSelectionStart.x;
         const cellIdx = Math.floor(cellSelectionStart.y / 2);
         const isBottom = (cellSelectionStart.y % 2 === 1);
-        const part = isLeft 
-          ? (isBottom ? 'bottom' : 'top') 
-          : (isBottom ? 'rightBottom' : 'rightTop');
+        const part = partAt(laneX, isBottom);
         
         const partEl = document.querySelector(`.note-part[data-page="${cellSelectionStart.page}"][data-col="${col}"][data-cell="${cellIdx}"][data-part="${part}"]`);
         if (partEl) {
@@ -691,17 +743,15 @@ document.addEventListener('keydown', (e) => {
   }
 
   // 直接入力（タイピング）での編集開始
-  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+  if (e.target !== cellInput && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
      const selectedNode = document.querySelector('.draggable-item.selected');
      if (!selectedNode && cellSelectionStart && cellSelectionEnd && 
          cellSelectionStart.x === cellSelectionEnd.x && cellSelectionStart.y === cellSelectionEnd.y) {
-        const col = Math.floor(cellSelectionStart.x / 2);
-        const isLeft = (cellSelectionStart.x % 2 === 1);
+        const col = Math.floor(cellSelectionStart.x / lanes.length);
+        const laneX = cellSelectionStart.x;
         const cellIdx = Math.floor(cellSelectionStart.y / 2);
         const isBottom = (cellSelectionStart.y % 2 === 1);
-        const part = isLeft 
-          ? (isBottom ? 'bottom' : 'top') 
-          : (isBottom ? 'rightBottom' : 'rightTop');
+        const part = partAt(laneX, isBottom);
         
         const partEl = document.querySelector(`.note-part[data-page="${cellSelectionStart.page}"][data-col="${col}"][data-cell="${cellIdx}"][data-part="${part}"]`);
         if (partEl) {
@@ -731,7 +781,7 @@ document.addEventListener('keydown', (e) => {
       e.preventDefault();
       const page = cellSelectionStart.page;
       const pageData = STATE.pages[page];
-      const rows = pageData.columns[Math.floor(cellSelectionStart.x/2)].length;
+      const rows = pageData.columns[Math.floor(cellSelectionStart.x / lanes.length)].length;
       const cols = pageData.columns.length;
       
       let x = cellSelectionStart.x;
@@ -742,12 +792,12 @@ document.addEventListener('keydown', (e) => {
       } else if (e.key === 'ArrowDown') {
         if (y < rows * 2 - 1) y++;
       } else if (e.key === 'ArrowLeft') {
-        if (x < cols * 2 - 1) x++;
+        if (x < cols * lanes.length - 1) x++;
       } else if (e.key === 'ArrowRight') {
         if (x > 0) x--;
       }
       
-      y = Math.min(y,pageData.columns[Math.floor(x/2)].length*2-1);
+      y = Math.min(y,pageData.columns[Math.floor(x / lanes.length)].length*2-1);
       cellSelectionStart = { page, x, y };
       cellSelectionEnd = { page, x, y };
       updateCellSelectionUI();
@@ -839,6 +889,13 @@ function renderDraggableItems() {
     el.appendChild(delBtn);
 
     el.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (!e.target.closest('textarea, input, .delete-handle')) {
+        e.preventDefault();
+        window.getSelection()?.removeAllRanges();
+        document.activeElement?.blur();
+        document.body.classList.add('moving-symbol');
+      }
       if (e.target.classList.contains('resize-handle')) {
         resizingObj = { el, index, startY: e.clientY, startHeight: item.height || 20 };
         e.stopPropagation();
@@ -950,7 +1007,8 @@ document.addEventListener('mousemove', (e) => {
   }
 });
 
-document.addEventListener('mouseup', () => {
+function finishSymbolDrag() {
+  document.body.classList.remove('moving-symbol');
   if (draggingObj || resizingObj || resizingXYObj || fontResizingObj) {
     saveStateToHistory();
   }
@@ -958,7 +1016,9 @@ document.addEventListener('mouseup', () => {
   resizingObj = null;
   resizingXYObj = null;
   fontResizingObj = null;
-});
+}
+document.addEventListener('mouseup', finishSymbolDrag);
+window.addEventListener('blur', finishSymbolDrag);
 
 document.addEventListener('mousedown', (e) => {
   if (!e.target.closest('.draggable-item') && !e.target.closest('.symbol-btn') && !e.target.closest('#text-style-panel')) {
@@ -1019,10 +1079,7 @@ function initToolbar() {
         beat: 4,
         rows: 16,
         columns: Array(6).fill(null).map(() => 
-          Array(16).fill(null).map(() => ({ 
-            top: "", bottom: "", rightTop: "", rightBottom: "",
-            topDir: "vertical", bottomDir: "vertical", rightTopDir: "vertical", rightBottomDir: "vertical"
-          }))
+          Array.from({length:16}, blankNote)
         )
       }];
       STATE.draggableItems = [];

@@ -5,7 +5,8 @@ let pickingBeat = null;
 let meterStart = null;
 
 function blankNote() {
-  return {top:'', bottom:'', rightTop:'', rightBottom:'',
+  return {lyricTop:'', lyricBottom:'', lyricTopDir:'vertical', lyricBottomDir:'vertical',
+    top:'', bottom:'', rightTop:'', rightBottom:'',
     topDir:'vertical', bottomDir:'vertical', rightTopDir:'vertical', rightBottomDir:'vertical'};
 }
 
@@ -54,7 +55,7 @@ function resizeScore(page) {
     columns.push(column);
     cursor += count;
   }
-  if (notes.slice(cursor).some(n => n.top || n.bottom || n.rightTop || n.rightBottom || n.right)) return false;
+  if (notes.slice(cursor).some(n => n.lyricTop || n.lyricBottom || n.top || n.bottom || n.rightTop || n.rightBottom || n.right)) return false;
   page.columns = columns;
   return true;
 }
@@ -114,7 +115,7 @@ function applyRange(page, from, to, beat, anchors) {
           Math.max(1, Math.round(span/beat))*beat;
         // Only unused trailing cells may be removed. Keep occupied bars intact.
         if (size < span && (cells.slice(lo+size,hi).some(n =>
-          n.top || n.bottom || n.rightTop || n.rightBottom || n.right) ||
+          n.lyricTop || n.lyricBottom || n.top || n.bottom || n.rightTop || n.rightBottom || n.right) ||
           local.some(a => a.n-offset >= lo+size && a.n-offset < hi))) {
           size = Math.ceil(span/beat)*beat;
         }
