@@ -26,6 +26,12 @@ body {
   font-weight: normal;
 }
 
+#app-install { margin-bottom: 16px; }
+#install-button { background: #173e50; }
+#install-button[hidden] { display: none; }
+#app-install small { font-size: 12px; color: #425866; }
+#offline-status { display: block; margin-top: 5px; }
+
 #main-area {
   flex: 1;
   display: flex;
@@ -395,31 +401,103 @@ body {
   color: #999;
 }
 
-/* クイック操作ガイド（右下固定） */
-#quick-guide-panel {
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  padding: 12px 16px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  z-index: 1000;
-  font-family: sans-serif;
-  font-size: 12px;
-  color: #333;
-  max-width: 320px;
-  line-height: 1.5;
-  pointer-events: auto;
+.free-text-box {
+  field-sizing: content;
+  min-inline-size: 2em;
+  min-block-size: 1.2em;
+  white-space: pre;
+  padding: 6px;
+}
+@media screen {
+  .draggable-item.selected { z-index: 2; }
+  .draggable-item.selected .text-drag-handle { width: 20px; height: 20px; top: -12px; left: -12px; }
+  .draggable-item.selected .free-text-box:focus { outline: 1px solid #0078d7; }
+}
+@media print {
+  .draggable-item.selected .text-drag-handle { display: none !important; }
 }
 
-#quick-guide-panel .guide-title {
-  font-weight: bold;
-  margin-bottom: 6px;
-  border-bottom: 1px solid #eee;
-  padding-bottom: 4px;
-  color: #0078d7;
-  font-size: 13px;
+/* Desktop controls */
+@media screen {
+  #main-area { background:#e7ecec; justify-content:safe center; padding:42px 32px; }
+  .pages-container { gap:68px; }
+  .page { box-shadow:0 3px 16px #173e501a; }
+  .btn-toggle-page-title,.btn-delete-page { background:white; color:#214c55; border:1px solid #cddadb; border-radius:6px; }
+  .btn-delete-page { color:#a03a32; }
+  .btn-toggle-page-title:hover,.btn-delete-page:hover {color:white}
+}
+#sidebar,dialog { font:14px/1.5 "Yu Gothic UI",Meiryo,sans-serif; color:#173e50; }
+#sidebar { padding:0; width:304px; flex:none; box-shadow:2px 0 14px #173e500c; }
+#sidebar header { display:flex; align-items:center; gap:12px; background:#123c47; color:white; padding:12px 18px; font:19px "Yu Mincho",serif; letter-spacing:.06em; }
+header img { border-radius:9px; }
+.tools { padding:14px 16px; border-bottom:1px solid #e2e9e8; }
+h2,.tools>label { font-size:14px; font-weight:700; margin:0 0 9px; }
+[data-icon] { display:flex; align-items:center; gap:7px; }
+.pair,#toolbar-symbols,.beats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+#sidebar button,dialog button {
+  align-items:center; justify-content:center; box-sizing:border-box; margin:0;
+  cursor:pointer; border:1px solid #cedbdb; border-radius:7px; padding:8px 6px;
+  background:white; color:#214854; font:600 13px "Yu Gothic UI",sans-serif;
+}
+#sidebar button:hover,dialog button:hover { background:#ecf5f4; border-color:#7fa8a6; }
+#sidebar .primary,#sidebar #install-button { background:#165561; color:white; border-color:#165561; }
+#sidebar .primary:hover,#sidebar #install-button:hover { background:#236d78; }
+#sidebar input,dialog input { accent-color:#165561; }
+#input-title,#filter,#text-size { box-sizing:border-box; border:1px solid #bccdce; padding:8px; border-radius:6px; color:#143842; }
+#input-title,#filter { width:100%; margin:6px 0 10px; font-size:15px; }
+#notice:not(:empty) { display:block; margin-top:6px; overflow-wrap:anywhere; }
+#sidebar .symbol-btn { padding:4px; justify-content:flex-start; font-size:12px; }
+#sidebar .symbol-preview { border:0; background:transparent; margin-right:3px; flex:none; }
+#toolbar-symbols button:first-child { grid-column:span 2; }
+#text-style-panel { display:flex; align-items:center; justify-content:space-between; font-size:13px; margin:0!important; }
+#text-style-panel br { display:none; }
+#text-style-title { margin:12px 0 6px!important; }
+#text-color { width:30px; border:0; background:none; padding:0; }
+.beats { grid-template-columns:repeat(5,1fr); gap:4px; }
+#sidebar .beats button { font-size:12px; padding:7px 0; }
+.beats small { display:block; margin-top:3px; color:#5b7277; pointer-events:none; }
+#sidebar #btn-reset { width:100%; border:none; color:#9b4239; margin-top:8px; }
+#app-install { margin:10px 0; text-align:center; }
+dialog { width:480px; max-height:75vh; border:none; padding:24px; border-radius:14px; box-shadow:0 12px 60px #112c3540; }
+dialog::backdrop { background:#102c365c; }
+dialog form { float:right; }
+dialog h2 { font-size:20px; }
+dialog p,dialog li { line-height:1.9; }
+#filter { margin-top:15px; }
+#files button { display:flex; justify-content:space-between; width:100%; padding:13px; gap:12px; margin-top:5px; overflow-wrap:anywhere; text-align:left; }
+#files small { flex:none; color:#61757c; }
+#grant { background:#165561; color:white; padding:11px 15px; }
+#grant:hover { background:#236d78; }
+#setup-error { color:#9b4239; }
+@media print { dialog {display:none!important} }
+/* Meter boundaries and page continuation */
+.meter-line { display:none; }
+.col,.cell { min-height:0; }
+.inherit-page { display:none; }
+@media screen {
+  .inherit-page {
+    display:block; position:absolute; left:0; bottom:-42px; z-index:4;
+    border:1px solid #a6c2c5; border-radius:6px; padding:6px 12px;
+    background:white; color:#165561; cursor:pointer;
+  }
+  .inherit-page:hover { background:#e7f4f4; }
+  .page { scroll-margin-top:38px; }
+  #sidebar #page-buttons button:disabled, .inherit-page:disabled { opacity:.42; cursor:not-allowed; }
+  #sidebar button[aria-pressed="true"] { color:white; background:#165561; border-color:#165561; }
+  #meter-tip { font-size:12px; margin-top:8px; }
+  #sidebar #meter-cancel { padding:3px 7px; }
+  .picking-meter .meter-line {
+    display:block; position:absolute; z-index:12; top:-8px; height:15px;
+    left:0; width:100%; padding:0; border:none; background:transparent; cursor:crosshair;
+  }
+  .meter-line::before { content:""; display:block; height:4px; background:#087ab9; }
+  .meter-line.marked::before { background:#004880; }
+  .meter-line:is(:hover,:focus-visible)::before { background:#e27313; height:6px; }
+  .picking-meter :is(.cell-content,.draggable-item,.title-col) { pointer-events:none; }
 }
 
+@media screen {
+  .picking-meter .meter-line.meter-bottom { top:auto; bottom:-7px; }
+  .picking-meter .meter-line.meter-start::before { background:#dc5910; height:6px; }
+  .meter-start::after { content:"始点"; position:absolute; bottom:10px; left:0; background:#ac4009; color:white; padding:2px 6px; border-radius:4px; font-size:12px; pointer-events:none; }
+}

@@ -1,6 +1,7 @@
 // script.js
 
 const STATE = {
+  meterMode: 'B',
   title: "タイトル",
   theme: "standard",
   pages: [
@@ -21,10 +22,12 @@ const STATE = {
 
 let historyStack = [];
 function saveStateToHistory() {
-  historyStack.push(JSON.parse(JSON.stringify(STATE)));
+  const snapshot = JSON.stringify(STATE);
+  if (historyStack.length && JSON.stringify(historyStack.at(-1)) === snapshot) return;
+  historyStack.push(JSON.parse(snapshot));
   if (historyStack.length > 50) historyStack.shift();
   try {
-    localStorage.setItem('koto_state', JSON.stringify(STATE));
+    localStorage.setItem('koto_state', snapshot);
   } catch(e){}
 }
 
@@ -45,7 +48,8 @@ function loadStateFromLocal() {
           }
         });
       }
-      Object.assign(STATE, loaded);
+      if (loaded.meterMode === 'A') loaded.pages.forEach(upgradeFixedGrid);
+      Object.assign(STATE, loaded, {meterMode:'B'});
     }
   } catch(e){}
 }
@@ -56,6 +60,10 @@ saveStateToHistory(); // 初期状態を履歴に
 // ==========================
 // 1. マス目の描画とクリック編集
 // ==========================
+
+function escapeScore(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
 
 function formatText(text, dir) {
   if (!text) return "";
@@ -79,7 +87,7 @@ function formatText(text, dir) {
   const totalVisualLength = getVisualLength(cleanText);
 
   const htmlLines = lines.map(line => {
-    return line
+    return escapeScore(line)
       .replace(/\[(.*?)\]/g, '<span class="circled-text">$1</span>')
       .replace(/\((.*?)\)/g, '<span class="circled-text">$1</span>');
   });
@@ -120,6 +128,7 @@ function formatText(text, dir) {
 
 function renderGrid() {
   const container = document.getElementById("pages-container");
+  chooseMeter(null);
   container.innerHTML = "";
   
   STATE.pages.forEach((pageData, pageIndex) => {
@@ -130,11 +139,13 @@ function renderGrid() {
     const hasTitle = pageData.hasTitle === true;
     const titleContent = hasTitle ? (pageData.pageTitle !== undefined ? pageData.pageTitle : "タイトル") : "";
     const titleId = hasTitle ? `id="title-container-${pageIndex}"` : "";
-    const titleHtml = `<div class="title-col title-col-edit" data-page-index="${pageIndex}" ${titleId}>${titleContent}</div>`;
+    const titleHtml = `<div class="title-col title-col-edit" data-page-index="${pageIndex}" ${titleId}>${escapeScore(titleContent)}</div>`;
     
     // 楽譜列の構築
+    const layoutData = meterLayout(pageData);
     let colsHtml = '';
     pageData.columns.forEach((colData, colIndex) => {
+      const layout = layoutData.columns[colIndex];
       let cellsHtml = '';
       colData.forEach((cellData, cellIndex) => {
         if (cellData.right !== undefined) {
@@ -150,14 +161,15 @@ function renderGrid() {
         const rightTopClass = cellData.rightTopDir === 'horizontal' ? 'dir-horizontal' : 'dir-vertical';
         const rightBottomClass = cellData.rightBottomDir === 'horizontal' ? 'dir-horizontal' : 'dir-vertical';
 
-        let cellStyle = '';
-        const beatVal = pageData.beat !== undefined ? pageData.beat : 4;
-        if (beatVal > 0 && (cellIndex + 1) % beatVal === 0 && cellIndex !== colData.length - 1) {
-          cellStyle = 'border-bottom: 3px double #000;';
-        }
+        const cellStyle = cellIndex + 1 < colData.length && layout.lines.has(cellIndex+1) &&
+          (layout.marks.some(m => m.row === cellIndex+1) ||
+           (layout.marks.filter(m => m.row <= cellIndex).at(-1)?.beat ?? layout.initialBeat))
+          ? 'border-bottom: 3px double #000;' : '';
 
         cellsHtml += `
           <div class="cell" style="${cellStyle}" data-page="${pageIndex}" data-col="${colIndex}" data-cell="${cellIndex}">
+            ${meterLine(cellIndex,layout)}
+            ${cellIndex === colData.length-1 ? '<button type="button" class="meter-line meter-bottom" title="列末" aria-label="列末"></button>' : ''}
             <div class="cell-content">
               <div class="left-half">
                 <div class="note-part ${topClass}" data-page="${pageIndex}" data-col="${colIndex}" data-cell="${cellIndex}" data-part="top">${formatText(cellData.top, cellData.topDir)}</div>
@@ -187,6 +199,7 @@ function renderGrid() {
     pageEl.innerHTML = `
       <div class="${containerClass}">
         <div class="page-number">- ${pageIndex + 1} -</div>
+        <button class="inherit-page" data-index="${pageIndex}">＋ ページを追加</button>
         ${deleteHtml}
         ${toggleTitleHtml}
         ${titleHtml}
@@ -219,7 +232,9 @@ function renderGrid() {
             renderDraggableItems();
           });
           input.addEventListener('keydown', (ev) => {
-            if (ev.key === 'Enter') input.blur();
+            if (ev.isComposing || ev.keyCode === 229) return;
+            if (ev.key === 'Escape') input.value = current;
+            if (ev.key === 'Enter' || ev.key === 'Escape') input.blur();
           });
         });
       }
@@ -335,7 +350,7 @@ function copyCellsToClipboard() {
         ? (isBottom ? 'bottom' : 'top') 
         : (isBottom ? 'rightBottom' : 'rightTop');
         
-      const cellData = pageData.columns[col][cellIdx];
+      const cellData = pageData.columns[col][cellIdx] || {};
       colData.push({
         text: cellData[part] || "",
         dir: cellData[part + 'Dir'] || "vertical"
@@ -398,6 +413,7 @@ function deleteSelectedCells() {
         ? (isBottom ? 'bottom' : 'top') 
         : (isBottom ? 'rightBottom' : 'rightTop');
         
+      if (!pageData.columns[col][cellIdx]) continue;
       pageData.columns[col][cellIdx][part] = "";
       pageData.columns[col][cellIdx][part + 'Dir'] = "vertical";
     }
@@ -451,6 +467,13 @@ function triggerCellEdit(target, initialValue) {
     renderGrid();
   });
   input.addEventListener('keydown', (ev) => {
+    if (ev.isComposing || ev.keyCode === 229) return;
+    if (ev.key === 'Escape') {
+      input.value = cellData[part] || '';
+      cellData[part + 'Dir'] = currentDir;
+      input.blur();
+      return;
+    }
     if (ev.key === 'Enter') {
       const pageNum = parseInt(page, 10);
       const colNum = parseInt(col, 10);
@@ -461,7 +484,7 @@ function triggerCellEdit(target, initialValue) {
       const y = cellNum * 2 + (isBottom ? 1 : 0);
 
       const pageData = STATE.pages[pageNum];
-      const rows = pageData.rows || 16;
+      const rows = pageData.columns[colNum].length;
       const cols = pageData.columns.length;
 
       let nextX = x;
@@ -503,6 +526,12 @@ window.togglePageTitle = function(pageIndex) {
   const targetCols = pageData.hasTitle ? 6 : 8;
   
   if (pageData.columns.length > targetCols) {
+    if (pageData.columns.slice(targetCols).flat().some(n => n.top || n.bottom || n.rightTop || n.rightBottom)) {
+      pageData.hasTitle = false;
+      alert('左端の2列に入力があるためタイトルを追加できません。');
+      return;
+    }
+    pageData.meterChanges = pageData.meterChanges?.filter(m => m.col < targetCols);
     pageData.columns = pageData.columns.slice(0, targetCols);
   } else if (pageData.columns.length < targetCols) {
     while (pageData.columns.length < targetCols) {
@@ -512,6 +541,7 @@ window.togglePageTitle = function(pageIndex) {
       })));
     }
   }
+  resizeScore(pageData);
   saveStateToHistory();
   renderGrid();
 };
@@ -528,7 +558,43 @@ window.deletePage = function(pageIndex) {
   }
 };
 
+function removeItem(index) {
+  STATE.draggableItems.splice(index, 1);
+  saveStateToHistory();
+  renderDraggableItems();
+}
+
+function selectItem(el) {
+  cellSelectionStart = cellSelectionEnd = null;
+  updateCellSelectionUI();
+  document.querySelector('.draggable-item.selected')?.classList.remove('selected');
+  el.classList.add('selected');
+  const item = STATE.draggableItems[el.dataset.index];
+  if (item.type === 'text') {
+    document.getElementById('text-color').value = item.color || '#000000';
+    document.getElementById('text-bold').checked = item.fontWeight === 'bold';
+    document.getElementById('text-size').value = item.fontSize || 16;
+  }
+}
+
+function insertItem(item, edit = false) {
+  STATE.draggableItems.push(item);
+  saveStateToHistory();
+  renderDraggableItems();
+  const el = document.querySelector('.draggable-item[data-index="' + (STATE.draggableItems.length - 1) + '"]');
+  if (!el) return;
+  selectItem(el);
+  el.scrollIntoView({block:'nearest', inline:'nearest'});
+  if (edit) el.querySelector('textarea')?.select();
+}
+
 document.addEventListener('keydown', (e) => {
+  if (pickingBeat !== null || document.querySelector('dialog[open]')) return;
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Escape' && e.target.closest('.draggable-item, #text-style-panel')) {
+    e.target.blur();
+    return;
+  }
   if (e.target.tagName.toLowerCase() === 'input' || e.target.tagName.toLowerCase() === 'textarea') return;
   
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
@@ -537,6 +603,7 @@ document.addEventListener('keydown', (e) => {
       historyStack.pop(); 
       Object.assign(STATE, JSON.parse(JSON.stringify(historyStack[historyStack.length - 1])));
       try { localStorage.setItem('koto_state', JSON.stringify(STATE)); } catch(e){}
+      document.getElementById('input-title').value = STATE.title;
       renderGrid();
     }
     return;
@@ -559,9 +626,7 @@ document.addEventListener('keydown', (e) => {
       const newItem = JSON.parse(JSON.stringify(clipboardItem));
       newItem.x += 20;
       newItem.y += 20;
-      STATE.draggableItems.push(newItem);
-      saveStateToHistory();
-      renderDraggableItems();
+      insertItem(newItem);
     } else if (cellClipboard && cellSelectionStart) {
       pasteCellsFromClipboard();
     }
@@ -569,7 +634,11 @@ document.addEventListener('keydown', (e) => {
 
   if (e.key === 'Delete' || e.key === 'Backspace') {
      const selectedNode = document.querySelector('.draggable-item.selected');
-     if (!selectedNode && cellSelectionStart && cellSelectionEnd) {
+     if (selectedNode) {
+        e.preventDefault();
+        if (!e.repeat) removeItem(Number(selectedNode.dataset.index));
+     } else if (cellSelectionStart && cellSelectionEnd) {
+        e.preventDefault();
         deleteSelectedCells();
      }
   }
@@ -582,7 +651,7 @@ document.addEventListener('keydown', (e) => {
         e.preventDefault();
         const page = cellSelectionStart.page;
         const pageData = STATE.pages[page];
-        const rows = pageData.rows || 16;
+        const rows = pageData.columns[Math.floor(cellSelectionStart.x/2)].length;
         const cols = pageData.columns.length;
         
         let nextX = cellSelectionStart.x;
@@ -662,7 +731,7 @@ document.addEventListener('keydown', (e) => {
       e.preventDefault();
       const page = cellSelectionStart.page;
       const pageData = STATE.pages[page];
-      const rows = pageData.rows || 16;
+      const rows = pageData.columns[Math.floor(cellSelectionStart.x/2)].length;
       const cols = pageData.columns.length;
       
       let x = cellSelectionStart.x;
@@ -678,6 +747,7 @@ document.addEventListener('keydown', (e) => {
         if (x > 0) x--;
       }
       
+      y = Math.min(y,pageData.columns[Math.floor(x/2)].length*2-1);
       cellSelectionStart = { page, x, y };
       cellSelectionEnd = { page, x, y };
       updateCellSelectionUI();
@@ -716,9 +786,10 @@ function renderDraggableItems() {
       if (item.type === 'shape-with-text') {
         const input = el.querySelector('.symbol-input');
         if (input) {
-          input.value = item.content || "1";
+          input.value = item.content ?? "1";
           input.addEventListener('input', (e) => {
             item.content = e.target.value;
+            saveStateToHistory();
           });
         }
       }
@@ -763,8 +834,7 @@ function renderDraggableItems() {
     delBtn.innerText = '×';
     delBtn.addEventListener('click', (e) => {
       e.stopPropagation(); 
-      STATE.draggableItems.splice(index, 1); 
-      renderDraggableItems(); 
+      removeItem(index);
     });
     el.appendChild(delBtn);
 
@@ -785,31 +855,12 @@ function renderDraggableItems() {
         return;
       }
 
-      if (e.target.tagName.toLowerCase() === 'textarea' || e.target.tagName.toLowerCase() === 'input') {
-        document.querySelectorAll('.draggable-item').forEach(n => n.classList.remove('selected'));
-        el.classList.add('selected');
-        
-        if (item.type === 'text') {
-          const colorInput = document.getElementById('text-color');
-          const boldInput = document.getElementById('text-bold');
-          if (colorInput) colorInput.value = item.color || '#000000';
-          if (boldInput) boldInput.checked = (item.fontWeight === 'bold');
-        }
-        
+      selectItem(el);
+      if (e.target.closest('textarea, input, .delete-handle')) {
         e.stopPropagation();
-        return; 
+        return;
       }
-      
-      document.querySelectorAll('.draggable-item').forEach(n => n.classList.remove('selected'));
-      el.classList.add('selected');
-      
-      if (item.type === 'text') {
-        const colorInput = document.getElementById('text-color');
-        const boldInput = document.getElementById('text-bold');
-        if (colorInput) colorInput.value = item.color || '#000000';
-        if (boldInput) boldInput.checked = (item.fontWeight === 'bold');
-      }
-      
+
       const rect = el.getBoundingClientRect();
       offset.x = e.clientX - rect.left;
       offset.y = e.clientY - rect.top;
@@ -832,6 +883,7 @@ function renderDraggableItems() {
       e.stopPropagation();
     });
 
+    el.addEventListener('focusin', () => selectItem(el));
     dragLayer.appendChild(el);
   });
 }
@@ -892,6 +944,7 @@ document.addEventListener('mousemove', (e) => {
     const dy = e.clientY - fontResizingObj.startY;
     let newSize = Math.max(10, fontResizingObj.startSize + dy / 2);
     const ta = fontResizingObj.el.querySelector('textarea');
+    document.getElementById('text-size').value = newSize;
     ta.style.fontSize = newSize + 'px';
     STATE.draggableItems[fontResizingObj.index].fontSize = newSize;
   }
@@ -925,7 +978,7 @@ function initToolbar() {
   const tb = document.getElementById('toolbar-symbols');
   
   KotoSymbols.forEach(sym => {
-    const btn = document.createElement('div');
+    const btn = document.createElement('button');
     btn.className = 'symbol-btn';
     
     const preview = document.createElement('div');
@@ -952,8 +1005,7 @@ function initToolbar() {
         fontSize: sym.type === 'text' ? 16 : undefined,
         content: sym.defaultContent || "1"
       };
-      STATE.draggableItems.push(newItem);
-      renderDraggableItems();
+      insertItem(newItem, true);
     });
     tb.appendChild(btn);
   });
@@ -980,27 +1032,8 @@ function initToolbar() {
     }
   });
 
-  document.querySelectorAll('.btn-add-page-option').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      const beat = parseInt(e.target.dataset.beat, 10);
-      const rows = parseInt(e.target.dataset.rows, 10);
-      
-      STATE.pages.push({
-        hasTitle: false,
-        pageTitle: "タイトル",
-        beat: beat,
-        rows: rows,
-        columns: Array(8).fill(null).map(() => 
-          Array(rows).fill(null).map(() => ({ 
-            top: "", bottom: "", rightTop: "", rightBottom: "",
-            topDir: "vertical", bottomDir: "vertical", rightTopDir: "vertical", rightBottomDir: "vertical"
-          }))
-        )
-      });
-      saveStateToHistory();
-      renderGrid();
-    });
-  });
+  initPageButtons();
+  initMeter();
 
   document.getElementById('btn-save').addEventListener('click', () => {
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(STATE));
@@ -1011,44 +1044,6 @@ function initToolbar() {
     a.click(); 
   });
 
-  document.getElementById('btn-load').addEventListener('click', () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'application/json';
-    input.onchange = e => {
-      const file = e.target.files[0];
-      const reader = new FileReader();
-      reader.onload = ev => {
-        const loaded = JSON.parse(ev.target.result);
-        
-        // 旧バージョン（pages配列を持たないデータ）の互換性処理
-        if (!loaded.pages && loaded.columns) {
-          loaded.pages = [{ columns: loaded.columns }];
-          delete loaded.columns;
-        }
-
-        if (loaded.pages) {
-          loaded.pages.forEach(p => {
-            if (p.beat === undefined) p.beat = 4;
-            if (!p.rows) p.rows = p.columns[0].length || 16;
-            if (p.hasTitle === undefined) {
-               p.hasTitle = (p.columns.length <= 6);
-            }
-            if (p.pageTitle === undefined && loaded.title) {
-               p.pageTitle = loaded.title;
-            }
-          });
-        }
-
-        Object.assign(STATE, loaded); 
-        document.getElementById('input-title').value = STATE.title;
-        renderGrid();
-      };
-      reader.readAsText(file);
-    };
-    input.click(); 
-  });
-  
   const titleInput = document.getElementById('input-title');
   titleInput.value = STATE.title;
   titleInput.addEventListener('input', (e) => {
@@ -1056,6 +1051,16 @@ function initToolbar() {
     saveStateToHistory();
   });
 
+  const size = document.getElementById('text-size');
+  size.addEventListener('change', () => {
+    const ta = document.querySelector('.draggable-item.selected textarea');
+    if (!ta) return;
+    const item = STATE.draggableItems[ta.parentElement.dataset.index];
+    item.fontSize = Math.max(10, size.valueAsNumber || item.fontSize || 16);
+    size.value = item.fontSize;
+    ta.style.fontSize = item.fontSize + 'px';
+    saveStateToHistory();
+  });
   const textColorInput = document.getElementById('text-color');
   const textBoldInput = document.getElementById('text-bold');
   
