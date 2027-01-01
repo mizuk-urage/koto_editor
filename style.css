@@ -514,6 +514,7 @@ dialog p,dialog li { line-height:1.9; }
   .meter-start::after { content:"始点"; position:absolute; bottom:10px; left:0; background:#ac4009; color:white; padding:2px 6px; border-radius:4px; font-size:12px; pointer-events:none; }
 }
 
+.grid-input.lyric-input.horizontal-input { writing-mode:vertical-rl; text-orientation:sideways; text-align:start; font-size:14px; }
 .grid-input.lyric-input:not(.horizontal-input) { text-align:start; writing-mode:vertical-rl; text-orientation:upright; font-size:14px; }
 .grid-input { resize:none; scrollbar-width:none; overflow:auto; background:white; position:absolute; z-index:8; box-sizing:border-box; padding:0; }
 .grid-input.standby { opacity:0; pointer-events:none; }

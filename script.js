@@ -135,10 +135,10 @@ function fitLyrics(root) {
   const nodes = root.querySelectorAll('.lyric-lane .dir-horizontal .note-text-inner');
   const sizes = Array.from(nodes, inner => {
     const box = inner.parentElement.getBoundingClientRect();
-    const scale = Math.min(1, box.width / (inner.offsetWidth + 1), box.height / (inner.offsetHeight + 1));
+    const scale = Math.min(1, box.height / (inner.offsetWidth + 1), box.width / (inner.offsetHeight + 1));
     return {inner, scale};
   });
-  for (const {inner,scale} of sizes) inner.style.transform = 'scale(' + scale + ')';
+  for (const {inner,scale} of sizes) inner.style.transform = 'rotate(90deg) scale(' + scale + ')';
 }
 
 function renderGrid() {
