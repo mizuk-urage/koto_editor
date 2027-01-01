@@ -1,0 +1,425 @@
+/* style.css */
+@page { size: A4; margin: 0; }
+
+body {
+  margin: 0;
+  padding: 0;
+  /* 譏取悃菴薙↓謌ｻ縺� */
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", "MS Mincho", serif;
+  font-weight: normal;
+  background: #f0f0f0;
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#sidebar {
+  width: 250px;
+  background: #fff;
+  border-right: 1px solid #ccc;
+  padding: 20px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+  z-index: 100;
+  font-family: sans-serif;
+  font-weight: normal;
+}
+
+#main-area {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start; /* 100%譎ゅ�荳企Κ隕句�繧後ヰ繧ｰ繧剃ｿｮ豁｣ */
+  padding: 30px;
+  overflow: auto;
+  position: relative;
+}
+
+.pages-container {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  align-items: center;
+}
+
+.toolbar-title {
+  font-size: 16px;
+  font-weight: bold;
+  margin-bottom: 10px;
+  border-bottom: 2px solid #333;
+  padding-bottom: 5px;
+}
+.symbol-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 10px;
+  background: #fafafa;
+  border: 1px solid #ddd;
+  cursor: pointer;
+  user-select: none;
+  border-radius: 4px;
+}
+.symbol-btn:hover { background: #eaeaea; }
+.symbol-preview {
+  width: 30px;
+  height: 30px;
+  margin-right: 10px;
+  border: 1px dashed #ccc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  position: relative;
+  overflow: hidden;
+}
+
+.action-btn {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin-top: 10px;
+  background: #333;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.action-btn:hover { background: #555; }
+
+.page {
+  width: 210mm;
+  height: 297mm;
+  background: #fff;
+  box-sizing: border-box;
+  padding: 15mm;
+  position: relative;
+  box-shadow: 0 0 10px rgba(0,0,0,0.2);
+}
+
+.score-container {
+  display: flex;
+  flex-direction: row-reverse;
+  border: 2px solid #000;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.title-col {
+  width: 25%;
+  border-left: 2px solid #000;
+  display: flex;
+  flex-direction: column;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  padding-top: 30mm;
+  align-items: center;
+  font-size: 26px;
+  letter-spacing: 0.5em;
+  cursor: pointer;
+}
+
+.note-cols {
+  display: flex;
+  flex-direction: row-reverse;
+  width: 75%;
+}
+
+.score-container.no-title .title-col {
+  display: none;
+}
+.score-container.no-title .note-cols {
+  width: 100%;
+}
+.col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid #000;
+}
+.col:last-child { border-left: none; }
+
+.cell {
+  flex: 1;
+  position: relative;
+  border-bottom: 1px solid #000;
+  display: flex;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.cell:hover { background: rgba(0, 120, 215, 0.05); }
+.col .cell:last-child { border-bottom: none; }
+.note-part.selected-part {
+  background: rgba(0, 120, 215, 0.2);
+  outline: 1.5px solid #0078d7;
+  z-index: 2;
+}
+
+/* border-bottom for beats is now applied dynamically via JS */
+
+.cell::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 50%;
+  height: 0;
+  border-top: 1px solid #000;
+  margin-top: -0.5px;
+  pointer-events: none;
+}
+
+.cell-content {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.left-half {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.right-half {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.note-part {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 26px; /* 譁�ｭ励ｒ螟ｧ縺阪￥縲√�繧ｹ縺�▲縺ｱ縺�∪縺ｧ */
+  line-height: 1;  /* 繧ｺ繝ｬ縺ｮ菫ｮ豁｣ */
+  position: relative;
+  overflow: visible;
+}
+
+.dir-vertical {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
+.dir-horizontal {
+  writing-mode: horizontal-tb;
+  flex-direction: row;
+}
+
+.note-text-inner {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.edit-input {
+  width: 90%;
+  height: 90%;
+  text-align: center;
+  font-size: 14px;
+  border: 1px solid #0078d7;
+  outline: none;
+  background: rgba(255, 255, 255, 0.9);
+  font-family: sans-serif;
+  font-weight: normal;
+}
+
+.dir-toggle-btn {
+  position: absolute;
+  top: -20px;
+  right: 0;
+  font-size: 10px;
+  padding: 2px 5px;
+  background: #0078d7;
+  color: #fff;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  z-index: 10;
+  font-family: sans-serif;
+}
+.dir-toggle-btn:hover { background: #005a9e; }
+
+/* 繝峨Λ繝�げ隕∫ｴ�繝ｬ繧､繝､繝ｼ */
+.drag-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.draggable-item {
+  position: absolute;
+  pointer-events: auto;
+  cursor: move;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.draggable-item.selected {
+  outline: 1px dashed #0078d7;
+  background: rgba(0, 120, 215, 0.05);
+}
+
+.resize-handle {
+  width: 10px;
+  height: 10px;
+  background: #0078d7;
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  cursor: ns-resize;
+  display: none;
+}
+.draggable-item.selected .resize-handle { display: block; }
+
+.resize-font-handle {
+  width: 10px;
+  height: 10px;
+  background: #28a745;
+  position: absolute;
+  bottom: -5px;
+  right: -5px;
+  cursor: nwse-resize;
+  display: none;
+}
+.draggable-item.selected .resize-font-handle { display: block; }
+
+.text-drag-handle {
+  width: 14px;
+  height: 14px;
+  background: #0078d7;
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  cursor: move;
+  display: none;
+  border-radius: 50%;
+  justify-content: center;
+  align-items: center;
+}
+.draggable-item.selected .text-drag-handle { display: flex !important; }
+
+.resize-xy-handle {
+  width: 10px;
+  height: 10px;
+  background: #ff8c00;
+  position: absolute;
+  bottom: -5px;
+  right: -5px;
+  cursor: nwse-resize;
+  display: none;
+}
+.draggable-item.selected .resize-xy-handle { display: block; }
+
+.delete-handle {
+  width: 16px;
+  height: 16px;
+  background: red;
+  color: white;
+  border-radius: 50%;
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-family: sans-serif;
+}
+.draggable-item.selected .delete-handle { display: flex; }
+
+.free-text-box {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 16px;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow: visible; /* 鬮倥＆閾ｪ蜍戊ｪｿ謨ｴ縺ｮ縺溘ａ */
+  font-family: inherit;
+  cursor: text;
+  line-height: 1.2;
+}
+.free-text-box:focus { background: rgba(255, 255, 255, 0.8); }
+
+@media print {
+  #sidebar { display: none; }
+  body { background: #fff; height: auto; overflow: visible; }
+  #main-area { padding: 0; align-items: stretch; }
+  .pages-container { gap: 0; }
+  .page { box-shadow: none; margin: 0; padding: 15mm; page-break-after: always; }
+  .page:last-child { page-break-after: avoid; }
+  .draggable-item.selected, .note-part.selected-part { outline: none !important; background: transparent !important; }
+  .resize-handle, .resize-font-handle, .resize-xy-handle, .delete-handle, .dir-toggle-btn, .btn-delete-page, .btn-toggle-page-title, #quick-guide-panel { display: none !important; }
+  .free-text-box { background: transparent !important; }
+}
+
+.circled-text { display: inline-flex; justify-content: center; align-items: center; border: 1px solid #000; border-radius: 50%; width: 1.1em; height: 1.1em; line-height: 1; box-sizing: border-box; margin: 0 0.05em; }
+
+
+/* ページ操作ボタン群 */
+.btn-delete-page { position: absolute; top: -30px; left: 0px; background: #dc3545; color: #fff; border: none; padding: 5px 10px; cursor: pointer; font-size: 12px; border-radius: 4px; z-index: 10; }
+.btn-delete-page:hover { background: #c82333; }
+
+.btn-toggle-page-title { position: absolute; top: -30px; right: 0px; background: #28a745; color: #fff; border: none; padding: 5px 10px; cursor: pointer; font-size: 12px; border-radius: 4px; z-index: 10; }
+.btn-toggle-page-title:hover { background: #218838; }
+.btn-toggle-page-title.is-hidden { background: #6c757d; }
+.btn-toggle-page-title.is-hidden:hover { background: #5a6268; }
+
+/* ページ番号 */
+.page-number {
+  position: absolute;
+  bottom: -25px;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  font-size: 14px;
+  color: #999;
+}
+
+/* クイック操作ガイド（右下固定） */
+#quick-guide-panel {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 12px 16px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 1000;
+  font-family: sans-serif;
+  font-size: 12px;
+  color: #333;
+  max-width: 320px;
+  line-height: 1.5;
+  pointer-events: auto;
+}
+
+#quick-guide-panel .guide-title {
+  font-weight: bold;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #eee;
+  padding-bottom: 4px;
+  color: #0078d7;
+  font-size: 13px;
+}
+

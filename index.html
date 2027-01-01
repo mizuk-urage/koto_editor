@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>琴 縦譜エディタ</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- サイドバー（操作パネル） -->
+<div id="sidebar">
+  <div class="toolbar-title">楽譜のタイトル</div>
+  <div id="title-input-container">
+    <input type="text" id="input-title" class="action-btn" style="background:#fff; color:#000; border:1px solid #ccc; text-align:left;" value="タイトル">
+  </div>
+
+  <div class="toolbar-title" style="margin-top:20px;">記号・テキスト追加</div>
+  <p style="font-size: 11px; color:#666;">ボタンをクリックすると最後の楽譜に追加されます。<br>自由テキストは右下の緑のつまみで文字サイズを変えられます。</p>
+  <div id="toolbar-symbols"></div>
+  
+  <div class="toolbar-title" style="margin-top:20px;">ページを追加</div>
+  <button class="action-btn btn-add-page-option" data-beat="4" data-rows="16" style="background:#0078d7; margin-bottom: 5px;">4拍子を追加 (16マス)</button>
+  <button class="action-btn btn-add-page-option" data-beat="3" data-rows="15" style="background:#0078d7; margin-bottom: 5px;">3拍子を追加 (15マス)</button>
+  <button class="action-btn btn-add-page-option" data-beat="6" data-rows="18" style="background:#0078d7; margin-bottom: 5px;">6拍子を追加 (18マス)</button>
+  <button class="action-btn btn-add-page-option" data-beat="8" data-rows="16" style="background:#0078d7; margin-bottom: 5px;">8拍子を追加 (16マス)</button>
+  <button class="action-btn btn-add-page-option" data-beat="0" data-rows="16" style="background:#6c757d; margin-bottom: 5px;">無拍子を追加 (16マス)</button>
+
+  <div class="toolbar-title" style="margin-top:20px;" id="text-style-title">テキスト装飾</div>
+  <div style="margin-bottom: 10px;" id="text-style-panel">
+    <input type="color" id="text-color" value="#000000" style="vertical-align: middle;">
+    <label style="font-size: 14px; margin-left: 5px;"><input type="checkbox" id="text-bold"> 太字</label>
+  </div>
+
+  <div class="toolbar-title" style="margin-top:20px;">データ保存・読込</div>
+  <button id="btn-save" class="action-btn">保存する (JSON)</button>
+  <button id="btn-load" class="action-btn">読み込む (JSON)</button>
+  <button id="btn-reset" class="action-btn" style="background:#dc3545; margin-top: 15px;">すべてリセット</button>
+  <p style="font-size: 11px; color:#666; margin-top: 10px;">PDFとして保存する場合は、ブラウザの印刷機能（Ctrl+P）を開き「PDFとして保存」を選んでください。</p>
+
+  <div class="toolbar-title" style="margin-top:30px;">ショートカット・操作ガイド</div>
+  <ul style="font-size: 11px; color:#666; padding-left: 15px; margin-top: 5px; line-height: 1.4;">
+    <li><b>F2 / Wクリック</b>: 選択マスの入力・編集</li>
+    <li><b>Enter</b>: 入力確定 ＆ 下のマスに移動</li>
+    <li><b>スペース</b>: 編集中の改行（アスペクト比自動調整）</li>
+    <li><b>矢印キー</b>: マス選択移動 / 記号の微調整（Shiftで大きく移動）</li>
+    <li><b>Ctrl+C / Ctrl+V</b>: マス・記号のコピー＆ペースト</li>
+    <li><b>Delete / Backspace</b>: 選択マスのデータ消去</li>
+    <li><b>Ctrl+Z</b>: 操作のやり直し（Undo）</li>
+    <li><b>Shift+ドラッグ</b>: 記号をマスの中心に吸着</li>
+    <li><b>丸囲み文字</b>: <code>[一]</code> や <code>(二)</code> のように入力</li>
+  </ul>
+</div>
+
+<!-- メインエリア（楽譜表示部分） -->
+<div id="main-area">
+  <div class="pages-container" id="pages-container">
+    <!-- JavaScriptによって複数ページが生成されます -->
+  </div>
+</div>
+
+<!-- クイック操作ガイド（右下固定） -->
+<div id="quick-guide-panel">
+  <div class="guide-title">キー操作ガイド（マス入力）</div>
+  <div><b>ダブルクリック / F2 / 直接入力</b>: マスを編集</div>
+  <div><b>Enter</b>: 入力を確定して下のマスへ移動</div>
+  <div><b>スペース（半角/全角）</b>: 改行（自動比率調整）</div>
+  <div><b>矢印キー (↑↓←→)</b>: 選択マスの移動</div>
+  <div><b>ドラッグ範囲選択 + Delete / BS</b>: 一括消去</div>
+  <div><b>Ctrl + C / Ctrl + V</b>: マスのコピー＆ペースト</div>
+</div>
+
+<!-- スクリプトの読み込み -->
+<script src="symbols.js"></script>
+<script src="script.js"></script>
+
+</body>
+</html>
